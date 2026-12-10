@@ -76,14 +76,15 @@
             <div class="fastlab-member-grid">
               {{ range . }}
                 <article class="fastlab-member-card" data-advisor="{{ .Params.advisor }}">
-                  <a class="fastlab-member-photo" href="{{ .RelPermalink }}" aria-label="{{ .Title }}">
-                    {{ with .Resources.GetMatch "avatar.*" }}
-                      {{ $portrait := .Fit "600x600 webp q90" }}
+                  {{ $avatar := .Resources.GetMatch "avatar.*" }}
+                  {{ if $avatar }}
+                    <div class="fastlab-member-photo">
+                      {{ $portrait := $avatar.Fit "600x600 webp q90" }}
                       <img src="{{ $portrait.RelPermalink }}" alt="" width="{{ $portrait.Width }}" height="{{ $portrait.Height }}" loading="lazy" decoding="async">
-                    {{ end }}
-                  </a>
+                    </div>
+                  {{ end }}
                   <div class="fastlab-member-text">
-                    {{ if $inline }}<h4 class="fastlab-member-name"><a href="{{ .RelPermalink }}">{{ partial "fastlab-person-name.html" .Title }}</a></h4>{{ else }}<h3 class="fastlab-member-name"><a href="{{ .RelPermalink }}">{{ partial "fastlab-person-name.html" .Title }}</a></h3>{{ end }}
+                    {{ if $inline }}<h4 class="fastlab-member-name">{{ partial "fastlab-person-name.html" .Title }}</h4>{{ else }}<h3 class="fastlab-member-name">{{ partial "fastlab-person-name.html" .Title }}</h3>{{ end }}
                     <p>{{ .Params.role }}</p>
                   </div>
                 </article>

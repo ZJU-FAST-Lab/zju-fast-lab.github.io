@@ -94,35 +94,35 @@
 
 .fastlab-students-section {
   margin: 64px 10px 0;
+
+  > .fastlab-directory-heading { margin-bottom: 24px; }
+}
+
+.fastlab-advisor-group {
+  + .fastlab-advisor-group { margin-top: 36px; }
+  > h3 { margin: 0 0 24px; color: #454951; font: 600 20px/1.4 $fastlab-heading; }
 }
 
 .fastlab-students-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 32px 24px;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font: 600 16px/1.5 $fastlab-heading;
+  overflow-wrap: break-word;
 
-  .fastlab-member-card {
+  > li {
+    @extend .fastlab-member-card;
+    display: flex;
+    flex-direction: column;
     width: 100%;
     max-width: 170px;
-    justify-self: center;
-    transition: transform .2s ease, box-shadow .2s ease;
-
-    &:focus-within { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(8, 14, 53, .12); }
-  }
-  .fastlab-member-text { padding: 10px 4px; }
-  .fastlab-member-text .fastlab-member-name {
-    margin: 0;
-    font-size: 16px;
-    line-height: 1.5;
-
-    a > span { display: block; white-space: nowrap; }
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .fastlab-students-grid .fastlab-member-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 10px 24px rgba(8, 14, 53, .12);
+    margin: 0 auto;
+    padding: 10px 8px 10px 16px;
+    color: #3a3a3a;
   }
 }
 
@@ -223,9 +223,7 @@
   padding: 12px 8px;
   text-align: center;
 
-  .fastlab-member-name { margin: 0 0 8px; font: 600 17.28px/1.5 $fastlab-heading; overflow-wrap: break-word; }
-  .fastlab-member-name a { color: #3a3a3a; }
-  .fastlab-member-name a:hover { color: #9a314d; }
+  .fastlab-member-name { margin: 0 0 8px; color: #3a3a3a; font: 600 17.28px/1.5 $fastlab-heading; overflow-wrap: break-word; }
   p { margin: 0; color: #767676; font-size: 13px; line-height: 1.5; }
 }
 
@@ -266,7 +264,6 @@
   .fastlab-students-section { margin: 48px 0 0; }
   .fastlab-directory-heading { font-size: 28px; gap: 16px; margin-bottom: 28px; }
   .fastlab-faculty-section > .fastlab-directory-heading { margin-right: 0; margin-left: 0; }
-  .fastlab-students-grid { gap: 28px 24px; }
   .fastlab-faculty-layout { grid-template-columns: minmax(0, 1fr); padding: 0; }
   .fastlab-faculty-sidebar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 0 24px; }
   .fastlab-faculty-sidebar .fastlab-faculty-photo { grid-row: span 2; }
@@ -291,17 +288,5 @@
   .fastlab-profile-tabs button { font-size: 18px; padding-right: 16px; padding-left: 16px; }
   .fastlab-member-grid { gap: 18px 12px; }
   .fastlab-member-text .fastlab-member-name { font-size: 16px; }
-}
-
-@media (max-width: 359px) {
-  .fastlab-students-grid .fastlab-member-text { padding-right: 2px; padding-left: 2px; }
-  .fastlab-students-grid .fastlab-member-text .fastlab-member-name { font-size: 14px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fastlab-students-grid .fastlab-member-card {
-    transition: none;
-    &:hover, &:focus-within { transform: none; }
-  }
 }
 

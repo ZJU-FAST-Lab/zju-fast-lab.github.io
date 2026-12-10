@@ -27,15 +27,29 @@
       {{ end }}
     </div>
     </section>
-    {{ $students := (where (where site.Pages "Section" "authors") "Params.user_groups" "intersect" (slice "Grad Students")).ByTitle }}
+    {{ $profiles := where site.Pages "Path" "like" "^/authors/[^/]+$" }}
+    {{ $students := (where $profiles "Params.user_groups" "intersect" (slice "Grad Students")).ByTitle }}
     {{ range slice (dict "id" "phd-students" "title" "PhD Students" "role" "Ph.D. student") (dict "id" "master-students" "title" "Master Students" "role" "Master") }}
       {{ $members := where $students "Params.role" .role }}
       {{ if $members }}
         <section class="fastlab-students-section" aria-labelledby="{{ .id }}">
           <h2 class="fastlab-directory-heading" id="{{ .id }}">{{ .title }}</h2>
-          <div class="fastlab-students-grid">
-            {{ range $members }}{{ partial "fastlab-student-card.html" . }}{{ end }}
-          </div>
+          {{ $byAdvisor := newScratch }}
+          {{ range $members }}
+            {{ $byAdvisor.Add (.Params.advisor | default "") (slice .) }}
+          {{ end }}
+          {{ range $advisor, $group := $byAdvisor.Values }}
+            <div class="fastlab-advisor-group">
+              <h3>{{ with $advisor }}{{ . }} Group{{ else }}Other Students{{ end }}</h3>
+              <ul class="fastlab-students-grid">
+                {{ range $group }}
+                  <li id="student-{{ anchorize (path.Base .File.Dir) }}">
+                    {{ partial "fastlab-person-name.html" .Title }}
+                  </li>
+                {{ end }}
+              </ul>
+            </div>
+          {{ end }}
         </section>
       {{ end }}
     {{ end }}
