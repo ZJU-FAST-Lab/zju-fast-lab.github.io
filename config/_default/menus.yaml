@@ -10,6 +10,7 @@ main:
   - name: Group
     url: /people/
     weight: 20
-  - name: Publications
-    url: /publication/
-    weight: 30
+  # Uncomment to restore Publications in the main navigation.
+  # - name: Publications
+  #   url: /publication/
+  #   weight: 30

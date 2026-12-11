@@ -1,0 +1,14 @@
+{{ $project := . }}
+{{ $title := .Params.short_title | default .Title }}
+<article class="fastlab-project">
+  {{ with .Resources.GetMatch "featured.*" }}
+    {{ $image := .Fit "760x480 webp q85" }}
+    <a class="fastlab-project-image" href="{{ $project.RelPermalink }}" aria-label="{{ $title }}">
+      <img src="{{ $image.RelPermalink }}" alt="" width="{{ $image.Width }}" height="{{ $image.Height }}" loading="lazy" decoding="async">
+    </a>
+  {{ end }}
+  <div class="fastlab-project-text">
+    <h3><a href="{{ .RelPermalink }}">{{ $title }}</a></h3>
+    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "January 2, 2006" }}</time>
+  </div>
+</article>

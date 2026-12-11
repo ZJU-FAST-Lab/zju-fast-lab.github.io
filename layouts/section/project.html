@@ -1,0 +1,13 @@
+{{ define "main" }}
+<main id="main-content" class="fastlab-main">
+  <header class="fastlab-group-banner"><h1>{{ .Title }}</h1></header>
+  <div class="fastlab-content">
+    {{ with .Content }}<div class="article-style">{{ . }}</div>{{ end }}
+    <div class="fastlab-project-grid">
+      {{ range .RegularPagesRecursive.ByDate.Reverse }}
+        {{ partial "fastlab-project-card.html" . }}
+      {{ end }}
+    </div>
+  </div>
+</main>
+{{ end }}
