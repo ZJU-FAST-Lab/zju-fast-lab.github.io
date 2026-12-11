@@ -203,6 +203,17 @@ body.page-wrapper { padding-top: 0; }
   background: #fff;
 }
 
+.fastlab-project-placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 6rem;
+  margin-bottom: 10px;
+  border: 1px dashed #c9cdd1;
+  background: #f8f9fa;
+  color: #626970;
+  font: 400 18px/1.5 $fastlab-serif;
+}
+
 .fastlab-project, .fastlab-news-item {
   box-shadow: 0 0 40px rgba(0, 0, 0, .05);
   transition: transform .3s cubic-bezier(.25, .8, .25, 1), box-shadow .3s ease, background .3s ease;
