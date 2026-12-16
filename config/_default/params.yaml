@@ -31,6 +31,9 @@ marketing:
 
 # Site header
 
+# Set to the deployed admin service URL to enable the Group admin link.
+groupadmin: ''
+
 header:
   on_scroll: sticky
   navbar:

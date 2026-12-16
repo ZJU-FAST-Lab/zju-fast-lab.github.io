@@ -2,7 +2,8 @@
 {{ $inline := .inline | default false }}
 {{ $prefix := .prefix | default "" }}
 {{ $facultyName := path.Base $faculty.File.Dir }}
-{{ $members := (where (where site.Pages "Section" "authors") "Params.advisor" $facultyName).ByTitle }}
+{{ $profiles := where site.Pages "Path" "like" "^/authors/[^/]+$" }}
+{{ $members := (where $profiles "Params.advisor" $facultyName).ByTitle }}
 {{/* Some existing publication records store several authors in one string. */}}
 {{ $publications := slice }}
 {{ range where site.RegularPages "Section" "publication" }}

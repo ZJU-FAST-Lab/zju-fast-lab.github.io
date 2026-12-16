@@ -1,7 +1,9 @@
 {{ if or .IsHome (in (slice "fastlab-group" "fastlab-publications" "fastlab-news-page") .Params.design.css_class) }}
   <footer class="fastlab-footer">
     <span>© {{ now.Year }} <a href="{{ site.Home.RelPermalink }}">FAST Lab</a> · Zhejiang University</span>
-    <span>Powered by <a href="https://gohugo.io/">Hugo</a> &amp; <a href="https://hugoblox.com/">Hugo Blox</a></span>
+    <span>Powered by <a href="https://gohugo.io/">Hugo</a> &amp; <a href="https://hugoblox.com/">Hugo Blox</a>
+      {{ partial "fastlab-admin-link.html" . }}
+    </span>
   </footer>
 {{ else }}
 <footer class="site-footer">
@@ -31,6 +33,7 @@
       {{ $i18n_published_with = replace $i18n_published_with "{/repo_link}" "</a>" | safeHTML }}
       {{ $i18n_published_with | replaceRE "{year}" now.Year | markdownify | emojify | safeHTML }}
     {{ end }}
+    {{ partial "fastlab-admin-link.html" . }}
   </p>
 </footer>
 {{ end }}

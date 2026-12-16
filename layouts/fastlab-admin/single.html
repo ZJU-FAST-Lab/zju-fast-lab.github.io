@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN" data-admin="{{ site.Params.groupadmin }}" data-site="{{ site.BaseURL }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ .Title }}</title>
+  {{ range slice (resources.Get "group-admin/admin.css") (resources.Get "group-admin/admin.js") ((resources.Get "media/logo.png").Resize "520x") (resources.Get "media/home/zju-library.jpg") }}
+    {{ $file := . | resources.Copy (printf "admin/group/%s" (path.Base .Name)) }}
+    {{ $publish := $file.RelPermalink }}
+  {{ end }}
+  {{ range $id := (site.GetPage "/people").Params.faculty }}
+    {{ with site.GetPage (printf "/authors/%s" $id) }}
+      {{ with .Resources.GetMatch "avatar.*" }}
+        {{ $photo := .Fill "112x112 webp Top" | resources.Copy (printf "admin/group/%s.webp" (urlize $id)) }}
+        {{ $publish := $photo.RelPermalink }}
+      {{ end }}
+    {{ end }}
+  {{ end }}
+  <link rel="stylesheet" href="./admin.css">
+  <script type="module" src="./admin.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a data-site aria-label="FAST Lab 首页"><img src="./logo.png" width="155" alt="FAST Lab"></a>
+      <span class="divider"></span>
+      <nav aria-label="后台导航">
+        <span id="brand">管理后台</span>
+        <button id="members" hidden>成员管理</button>
+        <button id="admins" hidden>管理员权限</button>
+      </nav>
+      <span class="spacer"></span>
+      <span id="preview" hidden>本地预览</span>
+      <a data-group target="_blank" rel="noopener">查看 Group <i data-icon="external"></i></a>
+      <button id="change-password" aria-label="修改密码" title="修改密码" hidden><i data-icon="key"></i><span>修改密码</span></button>
+      <button id="logout" hidden><i data-icon="logout"></i><span>退出登录</span></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="loading" role="status">正在加载…</p>
+    <section id="login" hidden>
+      <div class="campus">
+        <div class="school">ZHEJIANG UNIVERSITY</div>
+        <div><p>FAST Lab</p><h1>课题组成员管理</h1></div>
+      </div>
+      <div class="identities">
+        <form id="signin" method="post" hidden>
+          <h2>管理员登录</h2>
+          <p id="signin-hint">请使用实验室分配的账号和密码。</p>
+          <label>实验室账号<input name="login" placeholder="输入账号" autocapitalize="none" autocomplete="username" required maxlength="39"></label>
+          <label for="login-password">密码</label>
+          <div class="secret-field">
+            <input type="password" name="password" id="login-password" autocomplete="current-password" placeholder="输入密码" required maxlength="128">
+            <button type="button" id="reveal" aria-label="显示密码" aria-pressed="false"><i data-icon="eye"></i></button>
+          </div>
+          <div class="warning" role="alert"></div>
+          <button class="primary" type="submit">登录 <i data-icon="arrow"></i></button>
+          <small>忘记密码请联系实验室超级管理员。</small>
+        </form>
+        <div id="demo" hidden>
+          <h2>选择管理身份</h2>
+          <p>本地预览使用临时副本，修改不会发布到官网。</p>
+          <div id="owner"></div>
+          <div class="label">课题组管理员</div>
+          <div id="accounts"></div>
+        </div>
+        <div id="github" hidden>
+          <h2>管理员登录</h2>
+          <p>请使用已获授权的 GitHub 账号登录。</p>
+          <a class="primary" href="/auth/login">使用 GitHub 登录 <i data-icon="arrow"></i></a>
+        </div>
+      </div>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="heading">
+        <div>
+          <h1 id="page-title">成员管理</h1>
+          <div class="byline"><span id="identity"></span><span id="scope"></span></div>
+        </div>
+        <button class="primary" id="add"><i data-icon="plus"></i><span>添加成员</span></button>
+      </div>
+      <p id="review-notice" role="status" hidden>名单修改经审核合并后发布。<a target="_blank" rel="noopener"></a></p>
+      <section class="panel" id="directory">
+        <div class="tools">
+          <div id="tabs" role="group" aria-label="成员分类"></div>
+          <div class="filters">
+            <select id="group" aria-label="筛选导师"></select>
+            <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="搜索姓名或邮箱" aria-label="搜索姓名或邮箱"></label>
+          </div>
+        </div>
+        <table aria-label="学生名单">
+          <thead><tr>
+            <th><button id="sort">成员姓名 <i data-icon="down"></i></button></th>
+            <th>培养层次</th><th>导师</th><th>邮箱</th><th>操作</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" hidden id="empty"><i data-icon="users"></i><strong></strong><button></button></div>
+        <footer id="paging">
+          <span id="total"></span><span class="spacer"></span>
+          <button id="prev" aria-label="上一页"><i data-icon="left"></i></button>
+          <span id="page"></span>
+          <button id="next" aria-label="下一页"><i data-icon="right"></i></button>
+        </footer>
+      </section>
+      <section class="panel" id="permissions" hidden>
+        <form id="grant">
+          <label><span id="login-label">GitHub 用户名</span><input name="login" placeholder="例如 fastlab-member" required pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{0,38}" maxlength="39"></label>
+          <label>管理范围<select name="advisor" required></select></label>
+          <button class="primary">授予权限</button>
+        </form>
+        <p class="caption" id="access-note"></p>
+        <table aria-label="管理员权限">
+          <thead><tr><th id="account-column">GitHub 账号</th><th>管理范围</th><th>操作</th></tr></thead>
+          <tbody id="access-list"></tbody>
+        </table>
+      </section>
+    </section>
+    <div id="error" role="alert" hidden></div>
+  </main>
+  <dialog id="credentials" aria-labelledby="credentials-title">
+    <form method="post">
+      <div class="dialog-title"><h2 id="credentials-title"></h2><button type="button" data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+      <div class="fields">
+        <label class="full">实验室账号<input name="login" autocomplete="username" readonly></label>
+        <label class="full">当前密码<input type="password" name="current" autocomplete="current-password" required maxlength="128"></label>
+        <label class="full">新密码<input type="password" name="password" autocomplete="new-password" placeholder="12 至 128 位" required minlength="12" maxlength="128"></label>
+        <label class="full">确认新密码<input type="password" name="repeat" autocomplete="new-password" placeholder="再次输入新密码" required minlength="12" maxlength="128"></label>
+        <span class="full" id="password-note"></span>
+      </div>
+      <p class="warning" role="alert"></p>
+      <footer><button type="button" data-close>取消</button><button class="primary" id="set-password">保存密码</button></footer>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="profile">
+      <div class="dialog-title"><h2 id="editor-title"></h2><button type="button" data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+      <div class="fields">
+        <div class="upload full">
+          <span id="portrait"></span>
+          <div>
+            <div><button type="button" id="choose">上传照片</button><button type="button" id="remove">移除</button></div>
+            <small>JPG 或 PNG，最大 8 MB</small>
+          </div>
+          <input type="file" accept="image/png,image/jpeg" hidden id="file">
+        </div>
+        <label>英文姓名 <b>*</b><input name="name" required placeholder="San Zhang" maxlength="70" autocomplete="off"></label>
+        <label>中文姓名<input name="chinese" placeholder="张三" maxlength="20" autocomplete="off"></label>
+        <label>导师 <b>*</b><select name="advisor" required></select></label>
+        <label>培养层次 <b>*</b><select name="role" required><option value="Master">硕士生</option><option value="Ph.D. student">博士生</option></select></label>
+        <label>邮箱<input type="email" name="email" placeholder="name@zju.edu.cn" maxlength="254"></label>
+        <label>个人主页<input type="url" name="homepage" placeholder="https://" maxlength="500"></label>
+        <label class="full">简短介绍<textarea name="bio" rows="3" maxlength="1000" placeholder="简要介绍研究方向等信息"></textarea></label>
+      </div>
+      <p class="warning" role="alert"></p>
+      <footer><button type="button" data-close>取消</button><button class="primary" id="save">保存</button></footer>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="question">
+    <form>
+      <h2 id="question"></h2>
+      <p id="explain"></p>
+      <p class="warning" role="alert"></p>
+      <footer><button type="button" data-close>取消</button><button class="primary" id="proceed"></button></footer>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

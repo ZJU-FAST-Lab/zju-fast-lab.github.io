@@ -1,0 +1,20 @@
+name = "fastlab-group-admin"
+main = "worker.js"
+compatibility_date = "2026-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "../public/admin/group"
+
+[vars]
+AUTH_MODE = "password" # initialize lab-admin first, or select "github" for OAuth
+REPOSITORY = "ZJU-FAST-Lab/zju-fast-lab.github.io"
+BRANCH = "main"
+OWNER_IDS = "REPLACE_WITH_GITHUB_NUMERIC_USER_ID"
+CLIENT_ID = "REPLACE_WITH_GITHUB_APP_CLIENT_ID"
+INSTALLATION_ID = "REPLACE_WITH_APP_INSTALLATION_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fastlab-group-admin"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
