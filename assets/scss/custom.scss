@@ -269,6 +269,24 @@ body.page-wrapper { padding-top: 0; }
   a { color: inherit; }
 }
 
+.fastlab-footer, .site-footer {
+  .fastlab-admin-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    margin: -5px 0 -5px 3px;
+    vertical-align: middle;
+    color: #929292;
+
+    &:hover, &:focus-visible { color: var(--admin-hover, #284a9b); }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+  }
+}
+
+.fastlab-footer, .dark .site-footer { --admin-hover: #fff; }
+
 @media (max-width: 1199px) {
   .fastlab-hero { height: 396px; }
 }
