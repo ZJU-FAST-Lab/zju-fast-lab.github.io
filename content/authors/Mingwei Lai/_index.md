@@ -4,7 +4,7 @@ title: Mingwei Lai 赖明威
 
 # Full name (for SEO)
 first_name: Mingwei
-last_name: Wu
+last_name: Lai
 
 # Username (this should match the folder name)
 authors:
@@ -14,7 +14,7 @@ authors:
 superuser: false
 
 # Role/position: Graduate Student/ Research Intern/ Engineer/ Postdoc Researcher
-role: Master
+role: Alumni
 
 # Organizations/Affiliations
 organizations:
@@ -47,14 +47,14 @@ social:
 
 # Organizational groups that you belong to (for People widget)
 #   Set this to `[]` or comment out if you are not using People widget.
-advisor: Yanjun Cao
+alumni_advisor: Yanjun Cao
+alumni_role: Master
 
 user_groups:
-  - Grad Students
+  - Alumni
   # - Visitors
   # - Engineers
   # - Administration
 ---
 
-Mingwei Lai is a graduate student of Zhejiang University at the Fast-Fire Lab. His research interests include MPC control 
-and trajectory planning.
+Mingwei Lai completed his master's degree at Zhejiang University as a member of FAST-FIRE. His research interests include model predictive control and trajectory planning.

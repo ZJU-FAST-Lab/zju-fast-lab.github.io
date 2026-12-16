@@ -10,7 +10,7 @@ last_name: Chen
 superuser: false
 
 # Role/position
-role: Master
+role: Alumni
 
 # Organizations/Affiliations
 organizations:
@@ -56,12 +56,13 @@ highlight_name: false
 
 # Organizational groups that you belong to (for People widget)
 #   Set this to `[]` or comment out if you are not using People widget.
-advisor: Yanjun Cao
+alumni_advisor: Yanjun Cao
+alumni_role: Master
 
 user_groups:
-  - Grad Students
+  - Alumni
 ---
 
-Nanhe Chen is a master's candidate in control theory and engineering at the FASTLab. He obtained his bachelor's degree with honors in Chu Kochen Honors College and Control Science and Engineering College, Zhejiang University in 2023.
+Nanhe Chen completed his master's degree in control theory and engineering at Zhejiang University as a member of FAST Lab. He obtained his bachelor's degree with honors in Chu Kochen Honors College and Control Science and Engineering College, Zhejiang University in 2023.
 
-His research interests include motion planning and active perception. For further information, please refer to his [personal website](http://south-river.github.io). 
+His research interests include motion planning and active perception. For further information, please refer to his [personal website](http://south-river.github.io).
