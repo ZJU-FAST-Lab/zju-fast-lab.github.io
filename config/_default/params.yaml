@@ -32,7 +32,7 @@ marketing:
 # Site header
 
 # Set to the deployed admin service URL to enable the Group admin link.
-groupadmin: ''
+groupadmin: 'https://fastlab-group-admin.zju-fast-lab.workers.dev/'
 
 header:
   on_scroll: sticky
