@@ -121,7 +121,7 @@ tr:hover { background: #fbfcff; }
 .phd { color: #5648ac; background: #efedff; }
 .email { color: var(--muted); font-size: 13px; max-width: 260px; overflow-wrap: anywhere; }
 .actions { display: flex; justify-content: flex-end; align-items: center; gap: 20px; }
-.actions button, #empty button, #choose { font-size: 13px; color: var(--blue); padding: 5px 0; gap: 5px; }
+.actions button, #empty button, #choose { font-size: 13px; color: var(--blue); padding: 5px 0; gap: 5px; white-space: nowrap; }
 .actions button:last-child, #remove { color: var(--muted); }
 .actions button:hover, #choose:hover, #empty button:hover { text-decoration: underline; }
 .actions button.danger, #remove:hover, .warning, b { color: #bd3441; }
@@ -143,6 +143,13 @@ body:has(dialog[open]) { overflow: hidden; }
 .full { grid-column: 1/-1; }
 form label { font-size: 13px; font-weight: 550; }
 form input, form select, textarea { margin-top: 6px; font-size: 14px; }
+.enrollment { border: 0; padding: 0; margin: 0; min-width: 0; }
+.enrollment legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 550; }
+.enrollment > div { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.enrollment label { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #d7dfec; border-radius: 7px; cursor: pointer; font-size: 14px; font-weight: 400; }
+.enrollment input { margin: 0; padding: 0; width: 15px; height: 15px; accent-color: var(--blue); }
+.enrollment label:has(:checked) { color: var(--blue); border-color: var(--blue); background: #f1f6ff; }
+#status-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
 textarea { resize: vertical; display: block; }
 .upload { gap: 14px; }
 .upload small { color: var(--muted); }
@@ -206,7 +213,10 @@ dialog footer button, dialog footer button:not(.primary) { padding: 9px 18px; }
   #rows td:nth-child(3)::after { content: "课题组"; }
   .email { display: none; }
   .person { gap: 10px; min-width: 0; }
-  .actions { gap: 12px; }
+  .actions, .enrollment > div { gap: 12px; }
+  #rows td:last-child { grid-column: 1/-1; }
+  #rows td:nth-child(3) { grid-column: 1/-1; }
+  #rows .actions { gap: 20px; }
   #permissions td:first-child { grid-column: span 2; }
   #permissions td:nth-child(2) { text-align: left; }
   #grant { flex-direction: column; align-items: stretch; padding: 18px; }

@@ -8,7 +8,7 @@ const icons = {
   shield: 'M12 2 3 6v5c0 6 6 10 9 11 3-1 9-5 9-11V6ZM8 12l3 3 5-6',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   plus: 'M12 4v16M4 12h16', close: 'm6 6 12 12M6 18 18 6', down: 'm6 9 6 6 6-6',
-  archive: 'M3 4h18v4H3zM5 8v12h14V8m-9 5h4', edit: 'M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4',
+  graduate: 'M2 9l10-5 10 5-10 5L2 9Zm4 2v5q6 5 12 0v-5m4-2v7', edit: 'M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4',
   restore: 'M3 5v6h6M3 11a9 9 0 1 1 2 7', delete: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7',
   users: 'M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2M18 4a4 4 0 0 1 0 8m1 2a5 5 0 0 1 3 5',
 };
@@ -34,6 +34,7 @@ const memberName = m => [m.name, m.chinese].filter(Boolean).join(' ');
 const groupTitle = key => key === '*' ? '超级管理员' : session.groups[key] + '课题组';
 const isOwner = () => session.user.access === '*';
 const roleLabel = role => role === 'Master' ? '硕士生' : '博士生';
+const graduationNote = '从 Group 和导师 Team 的在读名单移出，保留个人资料和照片，可在「已毕业」中恢复在读。';
 
 async function api(route, payload) {
   const response = await fetch('/api/' + route, payload ? {
@@ -133,8 +134,9 @@ function button(action, label, symbol, danger = false) {
   return '<button data-action="' + action + '" class="' + (danger ? 'danger' : '') + '">' + icon(symbol) + label + '</button>';
 }
 function row(member) {
-  const actions = member.archived ? button('restore', '恢复', 'restore') + button('delete', '删除', 'delete', true)
-    : button('edit', '编辑', 'edit') + button('archive', '归档', 'archive');
+  const actions = button('edit', '编辑', 'edit') + (member.archived
+    ? button('restore', '恢复在读', 'restore') + button('delete', '删除', 'delete', true)
+    : button('archive', '设为已毕业', 'graduate'));
   return '<tr data-id="' + escape(member.id) + '"><td><div class="person">' + avatar(member.name, member.photo) +
     '<div><strong>' + escape(member.chinese || member.name) + '</strong><small>' + (member.chinese ? escape(member.name) : '') +
     '</small></div></div></td><td><span class="badge ' + (member.role === 'Master' ? '' : 'phd') + '">' + roleLabel(member.role) +
@@ -164,7 +166,7 @@ function render(focusId) {
   $('rows').innerHTML = list.slice((page - 1) * pageSize, page * pageSize).map(row).join('');
   $('empty').hidden = list.length > 0;
   $('paging').hidden = !list.length;
-  $('empty').querySelector('strong').textContent = search ? '没有找到匹配的成员' : tab === 'alumni' ? '暂无毕业归档' : '暂无在读成员';
+  $('empty').querySelector('strong').textContent = search ? '没有找到匹配的成员' : tab === 'alumni' ? '暂无已毕业学生' : '暂无在读成员';
   const action = $('empty').querySelector('button');
   action.hidden = !search && tab === 'alumni';
   action.textContent = search ? '清空搜索' : '添加成员';
@@ -209,7 +211,7 @@ $('rows').onclick = event => {
   const action = btn.dataset.action;
   if (action === 'edit') return editMember(m);
   const [label, description] = {
-    archive: ['毕业归档', '将从 Group 和导师的 Team 在读名单中移出，个人资料会保留，可随时恢复。'],
+    archive: ['设为已毕业', graduationNote],
     restore: ['恢复在读', '将恢复为' + groupTitle(m.advisor) + '的' + roleLabel(m.role) + '。'],
     delete: ['永久删除', '将删除该成员的个人资料和头像，后台无法撤销。'],
   }[action];
@@ -231,6 +233,11 @@ function ask(title, message, label, submit, danger = false) {
 }
 for (const btn of document.querySelectorAll('[data-close]')) btn.onclick = () => btn.closest('dialog').close();
 const fields = $('profile').elements;
+function describeStatus() {
+  $('status-note').textContent = fields.archived.value === 'graduated' ? graduationNote
+    : '显示在 Group 和导师 Team 的在读名单中。';
+}
+$('profile').querySelector('.enrollment').onchange = describeStatus;
 function editMember(m) {
   current = m;
   photo = undefined;
@@ -240,6 +247,8 @@ function editMember(m) {
   fields.advisor.value = m?.advisor || (isOwner() ? $('group').value : session.user.access);
   fields.advisor.disabled = !isOwner();
   fields.role.value = m?.role || (tab === 'phd' ? 'Ph.D. student' : 'Master');
+  fields.archived.value = m?.archived ? 'graduated' : 'active';
+  describeStatus();
   for (const key of ['name', 'chinese', 'bio', 'homepage', 'email']) fields[key].value = m?.[key] || '';
   $('portrait').innerHTML = avatar(m?.name || '', m?.photo);
   $('remove').hidden = !m?.photo;
@@ -277,25 +286,29 @@ $('file').onchange = () => run(async () => {
 $('profile').onsubmit = event => {
   event.preventDefault();
   const payload = Object.fromEntries(new FormData($('profile')));
+  payload.archived = payload.archived === 'graduated';
   payload.bio = payload.bio.replace(/[\r\n]+/g, ' ');
   run(() => change({ ...payload, advisor: fields.advisor.value, photo, id: current?.id, action: current ? 'edit' : 'add' }), $('save'));
 };
 async function change(payload) {
+  const graduating = payload.action === 'archive' || (payload.archived && !current?.archived);
   const result = await api('members', { ...payload, version: directory.version });
   document.querySelector('dialog[open]')?.close();
   if (result.pull) {
     const link = $('review-notice').querySelector('a');
     link.href = result.pull.url;
     link.textContent = '查看审核请求 #' + result.pull.number + ' ↗';
-    toast('已提交审核，当前名单保持不变');
+    toast(graduating ? '状态修改已提交审核，合并后移至「已毕业」' : '已提交审核，当前名单保持不变');
     $('review-notice').scrollIntoView({ block: 'nearest' });
     return;
   }
-  toast(session.preview ? '已保存到本地预览' : '已提交修改，等待官网构建发布');
+  toast(graduating ? '已移至「已毕业」' : '已保存到本地预览');
   directory = await api('members');
-  if (['restore', 'add', 'edit'].includes(payload.action)) {
-    if (tab === 'alumni' || (tab === 'master' && payload.role !== 'Master') || (tab === 'phd' && payload.role === 'Master')) tab = 'active';
-    if (payload.advisor && $('group').value) $('group').value = payload.advisor;
+  const saved = directory.members.find(member => member.id === result.id);
+  if (saved) {
+    if (saved.archived) tab = 'alumni';
+    else if (tab === 'alumni' || (tab === 'master' && saved.role !== 'Master') || (tab === 'phd' && saved.role === 'Master')) tab = 'active';
+    if ($('group').value) $('group').value = saved.advisor;
     $('search').value = '';
   }
   render(result.id);

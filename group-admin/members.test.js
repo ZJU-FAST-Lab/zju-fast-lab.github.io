@@ -49,6 +49,34 @@ test('only the owner can transfer, and archived records retain their original ac
   assert.equal(planChange(archived, group, action('delete')).files.get('_index.md'), null);
 });
 
+test('graduation is editable with the degree and preserves membership, photos and access when restored', () => {
+  const input = { ...profile, ...action('edit'), role: 'Ph.D. student', archived: true };
+  const source = existing.rows[0].source.replace('- Grad Students', '- Grad Students\n  - Volunteers') + '\nBiography\n';
+  const snapshot = { ...empty, rows: [{ id: profile.name, source, avatar: 'avatar.jpg' }] };
+  const change = planChange(snapshot, group, input);
+  assert.deepEqual([...change.files.keys()], ['_index.md']);
+  const graduated = asSnapshot(change);
+  assert.match(graduated.rows[0].source, /^role: Alumni$/m);
+  assert.doesNotMatch(graduated.rows[0].source, /^advisor:|Grad Students/m);
+  assert.match(graduated.rows[0].source, /Volunteers/);
+  const [student] = listMembers(graduated, group);
+  assert.equal(student.archived, true);
+  assert.equal(student.role, input.role);
+  assert.equal(student.advisor, group);
+  assert.deepEqual(listMembers(graduated, other), []);
+  assert.throws(() => planChange(graduated, other, { ...input, advisor: other, archived: false }), { status: 403 });
+  assert.throws(() => planChange(graduated, group, { ...input, advisor: other }), { status: 403 });
+  assert.throws(() => planChange(existing, group, { ...input, archived: 'false' }), { status: 400 });
+  const update = { ...profile, ...action('edit'), bio: 'Edited after graduation' };
+  const edited = asSnapshot(planChange(graduated, group, update));
+  assert.equal(listMembers(edited, group)[0].archived, true);
+  const restored = asSnapshot(planChange(edited, group, { ...update, archived: false }));
+  assert.doesNotMatch(restored.rows[0].source, /alumni_(role|advisor)|Alumni/);
+  assert.match(restored.rows[0].source, /Volunteers/);
+  assert.match(restored.rows[0].source, /Biography/);
+  assert.deepEqual(listMembers(restored, group)[0], { ...listMembers(existing, group)[0], bio: update.bio });
+});
+
 test('YAML comments, other social links, and Markdown body survive an edit', () => {
   const id = profile.name;
   const source = existing.rows[0].source.replace('title:', '# Display name\ntitle:')
