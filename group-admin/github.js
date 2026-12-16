@@ -54,7 +54,7 @@ const readQuery = `query($owner: String!, $name: String!, $ref: String!) {
             object { ... on Tree { entries {
               name
               object { ... on Tree { entries {
-                name
+                name oid
                 object { ... on Blob { text isTruncated } }
               } } }
             } } }
@@ -81,27 +81,33 @@ export function githubRepo(env, token) {
       const rows = commit.file.object.entries.map(entry => {
         const id = entry.name;
         const files = entry.object?.entries || [];
-        const profile = files.find(item => item.name === '_index.md')?.object;
+        const profileFile = files.find(item => item.name === '_index.md');
+        const profile = profileFile?.object;
         check(!profile?.isTruncated, '成员资料不完整，已停止读取。', 502);
         const avatar = findAvatar(files.map(item => item.name));
         const photo = avatar && 'https://raw.githubusercontent.com/' + env.REPOSITORY + '/' + commit.oid +
           '/content/authors/' + encodeURIComponent(id) + '/' + avatar;
-        return { id, source: profile?.text, avatar, photo };
+        const revision = [profileFile?.oid, files.find(item => item.name === avatar)?.oid].join('/');
+        return { id, source: profile?.text, avatar, photo, revision };
       });
       return { version: commit.oid, rows };
     },
-    async commit({ id, files, version, action }) {
+    async commit({ changes, version }) {
       const fileChanges = { additions: [], deletions: [] };
-      for (const [filename, bytes] of files) {
-        const path = 'content/authors/' + id + '/' + filename;
-        if (bytes === null) fileChanges.deletions.push({ path });
-        else fileChanges.additions.push({ path, contents: bytes.toString('base64') });
+      for (const { id, files } of changes) {
+        for (const [filename, bytes] of files) {
+          const path = 'content/authors/' + id + '/' + filename;
+          if (bytes === null) fileChanges.deletions.push({ path });
+          else fileChanges.additions.push({ path, contents: bytes.toString('base64') });
+        }
       }
       // The website's protected branch requires review for GitHub Apps.
       // Start from the same revision used for authorization and validation.
       const path = '/repos/' + env.REPOSITORY;
       const head = 'codex/group-' + crypto.randomUUID();
-      const title = 'Group: ' + action + ' ' + id;
+      const title = changes.length === 1 ? 'Group: ' + changes[0].action + ' ' + changes[0].id
+        : 'Group: update ' + changes.length + ' members';
+      const summary = changes.map(({ action, id }) => '- ' + action + ' ' + id).join('\n');
       await github(path + '/git/refs', token, { ref: 'refs/heads/' + head, sha: version });
       const change = {
         branch: { repositoryNameWithOwner: env.REPOSITORY, branchName: head },
@@ -112,7 +118,7 @@ export function githubRepo(env, token) {
       check(result.data.createCommitOnBranch?.commit?.oid, '未收到 GitHub 提交确认，请刷新后检查。', 502);
       const pull = await github(path + '/pulls', token, {
         head, base: branch, title,
-        body: 'Submitted through the FAST Lab member directory. Please review the profile and any photo changes before publishing.',
+        body: 'Submitted through the FAST Lab member directory. Please review the profiles and any photo changes before publishing.\n\n' + summary,
       });
       check(Number.isInteger(pull.number), '未收到 GitHub 的审核请求编号，请检查仓库。', 502);
       return { number: pull.number, url: 'https://github.com/' + env.REPOSITORY + '/pull/' + pull.number };

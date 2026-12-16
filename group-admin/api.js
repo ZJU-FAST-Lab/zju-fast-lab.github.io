@@ -1,4 +1,4 @@
-import { check, groups, listMembers, planChange, Problem } from './members.js';
+import { check, groups, listMembers, planBatch, Problem } from './members.js';
 
 const json = (value, headers = {}) => Response.json(value, { headers: { 'Cache-Control': 'no-store', ...headers } });
 const lifetime = 8 * 3600;
@@ -50,11 +50,13 @@ export function security(store, owners, preview = false, passwords = null) {
   };
 }
 
-async function body(request) {
+async function body(request, limit) {
   check(request.headers.get('Origin') === new URL(request.url).origin, '请求来源不匹配。', 403);
   check(request.headers.get('Content-Type') === 'application/json', '请求格式有误。');
-  check(Number(request.headers.get('Content-Length')) <= 1200000, '上传内容过大。', 413);
-  const input = await request.json().catch(() => null);
+  check(Number(request.headers.get('Content-Length')) <= limit, '上传内容过大。', 413);
+  const bytes = await request.arrayBuffer();
+  check(bytes.byteLength <= limit, '上传内容过大。', 413);
+  const input = await new Response(bytes).json().catch(() => null);
   check(input && typeof input === 'object' && !Array.isArray(input), '请求内容有误。');
   return input;
 }
@@ -63,7 +65,7 @@ export async function api(request, { auth, repository, lookup, demoAccounts }) {
   const { pathname } = new URL(request.url);
   const post = request.method === 'POST';
   check(post || request.method === 'GET', '不支持此方法。', 405);
-  const input = post && await body(request);
+  const input = post && await body(request, pathname === '/api/members' ? 4 * 1024 * 1024 : 1200000);
   const user = await auth.current(request);
   const passwords = auth.passwords;
   const ip = auth.preview ? 'local' : request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -108,9 +110,9 @@ export async function api(request, { auth, repository, lookup, demoAccounts }) {
     const repo = await repository();
     const snapshot = await repo.read();
     if (post) {
-      const change = planChange(snapshot, user.access, input);
-      const pull = await repo.commit(change);
-      return json({ id: change.id, pull });
+      const batch = planBatch(snapshot, user.access, input);
+      const pull = await repo.commit(batch);
+      return json({ ids: batch.changes.map(change => change.id), pull });
     }
     return json({ version: snapshot.version, members: listMembers(snapshot, user.access) });
   }

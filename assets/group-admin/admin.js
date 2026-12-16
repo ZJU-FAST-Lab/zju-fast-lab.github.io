@@ -1,3 +1,5 @@
+import { changedFields, labels, overlay, payload, restore, stage } from './drafts.js';
+
 const $ = id => document.getElementById(id);
 const icons = {
   key: 'M14 8a5 5 0 1 0 10 0 5 5 0 0 0-10 0Zm1 4L5 22H2v-4L13 7',
@@ -28,6 +30,10 @@ for (const node of document.querySelectorAll('[data-icon]')) node.outerHTML = ic
 const pageSize = 10;
 let session, directory, tab = 'active', page = 1, ascending = true;
 let current, photo, toastTimer;
+let published, drafts = new Map(), filtered = [], visible = [];
+const selected = new Set();
+const storageKey = () => 'fastlab:roster:' + session.user.id + ':' + session.user.access;
+const hasConflict = () => [...drafts.values()].some(item => item.conflict);
 const options = (includeAll = false) => (includeAll ? '<option value="">全部课题组</option>' : '') +
   Object.entries(session.groups).map(([key, name]) => '<option value="' + escape(key) + '">' + escape(name) + '课题组</option>').join('');
 const memberName = m => [m.name, m.chinese].filter(Boolean).join(' ');
@@ -134,12 +140,17 @@ function button(action, label, symbol, danger = false) {
   return '<button data-action="' + action + '" class="' + (danger ? 'danger' : '') + '">' + icon(symbol) + label + '</button>';
 }
 function row(member) {
+  const draft = drafts.get(member.id);
+  const canDelete = draft ? draft.before?.archived : member.archived;
   const actions = button('edit', '编辑', 'edit') + (member.archived
-    ? button('restore', '恢复在读', 'restore') + button('delete', '删除', 'delete', true)
+    ? button('restore', '恢复在读', 'restore') + (canDelete ? button('delete', '删除', 'delete', true) : '')
     : button('archive', '设为已毕业', 'graduate'));
-  return '<tr data-id="' + escape(member.id) + '"><td><div class="person">' + avatar(member.name, member.photo) +
+  const mark = draft ? '<span class="draft-mark">' + (draft.conflict ? '冲突' : draft.before ? '已修改' : '新增') + '</span>' : '';
+  const checkbox = '<input type="checkbox" aria-label="选择 ' + escape(memberName(member)) + '"' +
+    (selected.has(member.id) ? ' checked' : '') + '>';
+  return '<tr data-id="' + escape(member.id) + '"><td><div class="person">' + checkbox + avatar(member.name, member.photo) +
     '<div><strong>' + escape(member.chinese || member.name) + '</strong><small>' + (member.chinese ? escape(member.name) : '') +
-    '</small></div></div></td><td><span class="badge ' + (member.role === 'Master' ? '' : 'phd') + '">' + roleLabel(member.role) +
+    '</small></div>' + mark + '</div></td><td><span class="badge ' + (member.role === 'Master' ? '' : 'phd') + '">' + roleLabel(member.role) +
     '</span></td><td>' + escape(session.groups[member.advisor]) + '</td><td class="email">' + escape(member.email || '—') +
     '</td><td><div class="actions">' + actions + '</div></td></tr>';
 }
@@ -163,7 +174,10 @@ function render(focusId) {
   const idx = list.findIndex(m => m.id === focusId);
   if (idx !== -1) page = Math.floor(idx / pageSize) + 1;
   page = Math.max(1, Math.min(page, pages));
-  $('rows').innerHTML = list.slice((page - 1) * pageSize, page * pageSize).map(row).join('');
+  filtered = list;
+  visible = list.slice((page - 1) * pageSize, page * pageSize);
+  $('rows').innerHTML = visible.map(row).join('');
+  updateSelection();
   $('empty').hidden = list.length > 0;
   $('paging').hidden = !list.length;
   $('empty').querySelector('strong').textContent = search ? '没有找到匹配的成员' : tab === 'alumni' ? '暂无已毕业学生' : '暂无在读成员';
@@ -177,16 +191,18 @@ function render(focusId) {
   $('next').disabled = page >= pages;
 }
 function resetList() {
+  selected.clear();
   page = 1;
   $('search').value = '';
   render();
 }
 $('group').onchange = resetList;
-$('search').oninput = () => { page = 1; render(); };
+$('search').oninput = () => { selected.clear(); page = 1; render(); };
 $('tabs').onclick = event => {
   const btn = event.target.closest('button');
   if (!btn) return;
   tab = btn.dataset.key;
+  selected.clear();
   page = 1;
   render();
   $('tabs').querySelector('[aria-pressed=true]').focus();
@@ -204,6 +220,38 @@ function turnPage(delta) {
 }
 $('prev').onclick = () => turnPage(-1);
 $('next').onclick = () => turnPage(1);
+function updateSelection() {
+  const count = visible.filter(m => selected.has(m.id)).length;
+  $('select-page').disabled = !visible.length;
+  $('select-page').checked = count > 0 && count === visible.length;
+  $('select-page').indeterminate = count > 0 && count < visible.length;
+  $('bulk').hidden = !selected.size;
+  $('selected-count').textContent = '已选 ' + selected.size + ' 人';
+  $('select-filtered').hidden = filtered.length === selected.size;
+  $('select-filtered').textContent = '全选筛选结果（' + filtered.length + '）';
+  $('bulk-status').textContent = tab === 'alumni' ? '恢复在读' : '设为已毕业';
+}
+function selectRows(rows, checked) {
+  for (const m of rows) checked ? selected.add(m.id) : selected.delete(m.id);
+  render();
+}
+$('rows').onchange = event => {
+  const id = event.target.closest('tr').dataset.id;
+  event.target.checked ? selected.add(id) : selected.delete(id);
+  updateSelection();
+};
+$('select-page').onchange = event => selectRows(visible, event.target.checked);
+$('select-filtered').onclick = () => selectRows(filtered, true);
+$('unselect').onclick = () => { selected.clear(); render(); };
+function bulk(control, patch, note = '') {
+  const rows = filtered.filter(m => selected.has(m.id));
+  ask(control.textContent + ' · ' + rows.length + ' 人', note + rows.map(memberName).join('、'),
+    '加入草稿', () => stageUpdates(rows.map(m => [m.id, { ...m, ...patch }])));
+}
+$('bulk-status').onclick = event => bulk(event.currentTarget, { archived: tab !== 'alumni' },
+  tab !== 'alumni' ? graduationNote : '将重新显示在 Group 和导师 Team 中。');
+$('bulk-master').onclick = event => bulk(event.currentTarget, { role: 'Master' });
+$('bulk-phd').onclick = event => bulk(event.currentTarget, { role: 'Ph.D. student' });
 $('rows').onclick = event => {
   const btn = event.target.closest('button');
   if (!btn) return;
@@ -213,10 +261,10 @@ $('rows').onclick = event => {
   const [label, description] = {
     archive: ['设为已毕业', graduationNote],
     restore: ['恢复在读', '将恢复为' + groupTitle(m.advisor) + '的' + roleLabel(m.role) + '。'],
-    delete: ['永久删除', '将删除该成员的个人资料和头像，后台无法撤销。'],
+    delete: ['永久删除', '发布后会删除该成员的个人资料和头像。提交前可在修改明细中撤销。'],
   }[action];
-  ask(label + ' · ' + memberName(m), description, session.preview ? label : '提交审核',
-    () => change({ id: m.id, action }), action === 'delete');
+  ask(label + ' · ' + memberName(m), description, '加入草稿',
+    () => stageUpdates([[m.id, action === 'delete' ? null : { ...m, archived: action === 'archive' }]]), action === 'delete');
 };
 
 function ask(title, message, label, submit, danger = false) {
@@ -252,7 +300,6 @@ function editMember(m) {
   for (const key of ['name', 'chinese', 'bio', 'homepage', 'email']) fields[key].value = m?.[key] || '';
   $('portrait').innerHTML = avatar(m?.name || '', m?.photo);
   $('remove').hidden = !m?.photo;
-  $('save').textContent = session.preview ? '保存到本地预览' : '提交审核';
   $('editor').showModal();
   fields.name.focus();
 }
@@ -279,40 +326,212 @@ $('file').onchange = () => run(async () => {
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   img.close();
   const src = canvas.toDataURL('image/jpeg', .9);
-  photo = src.split(',')[1];
+  photo = src;
   $('portrait').innerHTML = avatar('', src);
   $('remove').hidden = false;
 }, $('save'));
 $('profile').onsubmit = event => {
   event.preventDefault();
-  const payload = Object.fromEntries(new FormData($('profile')));
-  payload.archived = payload.archived === 'graduated';
-  payload.bio = payload.bio.replace(/[\r\n]+/g, ' ');
-  run(() => change({ ...payload, advisor: fields.advisor.value, photo, id: current?.id, action: current ? 'edit' : 'add' }), $('save'));
+  run(() => {
+    const values = Object.fromEntries(new FormData($('profile')));
+    for (const key of Object.keys(values)) values[key] = values[key].trim();
+    values.archived = values.archived === 'graduated';
+    values.advisor = fields.advisor.value;
+    values.bio = values.bio.replace(/[\r\n]+/g, ' ');
+    if (values.chinese && !/^\p{Script=Han}+$/u.test(values.chinese)) throw new Error('请填写正确的中文名。');
+    if (values.homepage && !/^https?:\/\//i.test(values.homepage)) throw new Error('主页须为 HTTP 或 HTTPS 网址。');
+    const id = current?.id || '+' + crypto.randomUUID();
+    const after = { ...current, ...values, id, photo: photo === undefined ? current?.photo : photo };
+    stageUpdates([[id, after]], after);
+  }, $('save'));
 };
-async function change(payload) {
-  const graduating = payload.action === 'archive' || (payload.archived && !current?.archived);
-  const result = await api('members', { ...payload, version: directory.version });
-  document.querySelector('dialog[open]')?.close();
-  if (result.pull) {
-    const link = $('review-notice').querySelector('a');
-    link.href = result.pull.url;
-    link.textContent = '查看审核请求 #' + result.pull.number + ' ↗';
-    toast(graduating ? '状态修改已提交审核，合并后移至「已毕业」' : '已提交审核，当前名单保持不变');
-    $('review-notice').scrollIntoView({ block: 'nearest' });
-    return;
+
+function updateDirectory(next, focusId) {
+  const count = next.size;
+  let saved = true;
+  try {
+    if (count) sessionStorage.setItem(storageKey(), JSON.stringify([...next]));
+    else sessionStorage.removeItem(storageKey());
+  } catch {
+    try { sessionStorage.removeItem(storageKey()); } catch {}
+    saved = false;
   }
-  toast(graduating ? '已移至「已毕业」' : '已保存到本地预览');
-  directory = await api('members');
-  const saved = directory.members.find(member => member.id === result.id);
-  if (saved) {
-    if (saved.archived) tab = 'alumni';
-    else if (tab === 'alumni' || (tab === 'master' && saved.role !== 'Master') || (tab === 'phd' && saved.role === 'Master')) tab = 'active';
-    if ($('group').value) $('group').value = saved.advisor;
+  drafts = next;
+  directory = { members: overlay(published.members, drafts) };
+  selected.clear();
+  $('draft-count').textContent = count ? '待提交 · ' + count + ' 人' : '暂无待提交修改';
+  $('draft-bar').classList.toggle('pending', !!count);
+  $('draft-note').textContent = !count ? '勾选成员可批量操作，修改先存为草稿。'
+    : !saved ? '浏览器无法保存草稿，刷新页面会丢失修改。'
+    : hasConflict() ? '有成员资料已更新，请在修改明细中撤销冲突项后重新编辑。'
+    : '草稿仅保存在当前标签页，退出登录或关闭标签页会清空。';
+  $('discard').hidden = !count;
+  $('review-list').disabled = !count;
+  render(focusId);
+}
+
+function stageUpdates(updates, focus) {
+  const next = stage(published.members, drafts, updates);
+  if (new Blob([JSON.stringify(payload(published.version, next))]).size > 4 * 1024 * 1024) {
+    throw new Error('这批修改已超过 4 MB，请缩小照片或分批提交。');
+  }
+  if (focus) {
+    if (focus.archived) tab = 'alumni';
+    else if (tab === 'alumni' || (tab === 'master' && focus.role !== 'Master') || (tab === 'phd' && focus.role === 'Master')) tab = 'active';
+    if ($('group').value) $('group').value = focus.advisor;
     $('search').value = '';
   }
-  render(result.id);
+  updateDirectory(next, focus?.id);
+  document.querySelector('dialog[open]')?.close();
+  toast(next.size ? '草稿已更新，共 ' + next.size + ' 人待提交' : '与原名单一致，无需提交');
 }
+$('discard').onclick = () => ask('清空全部草稿？', '将撤销 ' + drafts.size + ' 人的待提交修改，已发布名单不受影响。',
+  '清空草稿', () => {
+    updateDirectory(new Map());
+    $('confirm').close();
+  }, true);
+
+function fieldValue(key, member) {
+  if (!member) return '—';
+  if (key === 'photo') return member.photo ? avatar(member.name, member.photo) : '无照片';
+  if (key === 'role') return roleLabel(member.role);
+  if (key === 'archived') return member.archived ? '已毕业' : '在读';
+  if (key === 'advisor') return escape(groupTitle(member.advisor));
+  return escape(member[key] || '—');
+}
+function changeDetails() {
+  return [...drafts].map(([id, { before, after, conflict }], index) => {
+    const who = after || before;
+    const operation = !after ? '永久删除' : !before ? '新增' : before.archived === after.archived ? '编辑'
+      : after.archived ? '设为已毕业' : '恢复在读';
+    const rows = changedFields(before, after).map(key =>
+      '<div class="difference"><span>' + labels[key] + '</span><div>' + fieldValue(key, before) +
+      '</div>' + icon('arrow') + '<div>' + fieldValue(key, after) + '</div></div>').join('');
+    return '<section class="change"><div class="change-head"><strong>' + (index + 1) + '. ' + escape(memberName(who)) +
+      '</strong><span class="' + (!after || conflict ? 'change-alert' : 'badge') + '">' +
+      (conflict ? '版本冲突，请撤销后重新编辑' : operation) +
+      '</span><button data-undo="' + escape(id) + '">' + icon('restore') + '撤销</button></div>' + rows + '</section>';
+  }).join('') || '<p class="empty">暂无待提交修改</p>';
+}
+
+// The two views mirror the student sections of the Hugo templates. They
+// share the public stylesheet but render only the user's permitted profiles.
+function publicName(m) {
+  return '<span>' + escape(m.name) + '</span>' +
+    (m.chinese ? ' <span class="fastlab-name-native">' + escape(m.chinese) + '</span>' : '');
+}
+function groupPreview(active) {
+  return [['Ph.D. student', 'PhD Students'], ['Master', 'Master Students']].map(([role, title]) => {
+    const members = active.filter(m => m.role === role);
+    if (!members.length) return '';
+    const groups = [...new Set(members.map(m => m.advisor))].sort().map(advisor => {
+      const names = members.filter(m => m.advisor === advisor).map(m => '<li>' + publicName(m) + '</li>').join('');
+      return '<div class="fastlab-advisor-group"><h3>' + escape(advisor) + ' Group</h3>' +
+        '<ul class="fastlab-students-grid">' + names + '</ul></div>';
+    }).join('');
+    return '<section class="fastlab-students-section"><h2 class="fastlab-directory-heading">' + title + '</h2>' + groups + '</section>';
+  }).join('');
+}
+function teamPreview(active) {
+  const cards = active.map(m => {
+    const image = m.photo ? '<div class="fastlab-member-photo"><img loading="lazy" alt="" src="' + escape(m.photo) + '"></div>' : '';
+    return '<article class="fastlab-member-card">' + image +
+      '<div class="fastlab-member-text"><h3 class="fastlab-member-name">' + publicName(m) +
+      '</h3><p>' + escape(m.role) + '</p></div></article>';
+  }).join('');
+  return '<section class="fastlab-profile-panel"><h2 class="fastlab-section-title">Students</h2>' +
+    '<div class="fastlab-member-grid">' + cards + '</div></section>';
+}
+let mode, beforeView, submitting = false;
+function drawReview(reset = true) {
+  const details = mode === 'changes';
+  const team = mode === 'team';
+  const count = drafts.size;
+  const members = beforeView ? published.members : directory.members;
+  const active = members.filter(m => !m.archived && (!team || m.advisor === $('team').value));
+  $('review-title').textContent = '名单预览' + (count ? ' · ' + count + ' 人待提交' : '');
+  for (const btn of $('mode').children) btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
+  for (const btn of $('compare').children) btn.setAttribute('aria-pressed', btn.dataset.before === String(beforeView));
+  $('team').hidden = !team || !isOwner();
+  $('compare').hidden = details || !count;
+  $('review-hint').textContent = details ? '每人合并为一项，撤销会移除该成员的全部修改。'
+    : (team ? groupTitle($('team').value) : '可管理课题组') + ' · ' + active.length + ' 人在读 · 仅预览官网名单区域';
+  $('review-content').innerHTML = details ? changeDetails() : !active.length ? '<p class="empty">暂无在读成员</p>'
+    : team ? teamPreview(active) : groupPreview(active);
+  if (reset) $('review-content').scrollTop = 0;
+  $('review').querySelector('.warning').textContent = '';
+  $('submit-batch').hidden = !count;
+  $('submit-batch').disabled = details && hasConflict();
+  $('submit-batch').textContent = !details ? '核对修改' : session.preview ? '应用到本地预览' : '提交审核（' + count + ' 人）';
+  $('submit-note').textContent = !count ? '' : !details ? '预览不会提交修改。' : hasConflict() ? '请先处理版本冲突。'
+    : session.preview ? '仅更新本地副本。' : '将创建 1 个公开审核请求，合并后更新官网。';
+}
+function openReview(initial) {
+  mode = initial;
+  beforeView = false;
+  const first = drafts.values().next().value;
+  $('team').value = isOwner() ? first?.after?.advisor || first?.before?.advisor || $('group').value || Object.keys(session.groups)[0]
+    : session.user.access;
+  drawReview();
+  $('review').showModal();
+}
+$('preview-list').onclick = () => openReview('group');
+$('review-list').onclick = () => openReview('changes');
+$('mode').onclick = event => {
+  if (!event.target.dataset.mode) return;
+  mode = event.target.dataset.mode;
+  drawReview();
+};
+$('compare').onclick = event => {
+  if (!event.target.dataset.before) return;
+  beforeView = event.target.dataset.before === 'true';
+  drawReview(false);
+};
+$('team').onchange = () => drawReview();
+$('review-content').onclick = event => {
+  const btn = event.target.closest('[data-undo]');
+  if (!btn || submitting) return;
+  const next = new Map(drafts);
+  next.delete(btn.dataset.undo);
+  updateDirectory(next);
+  if (next.size) drawReview(false);
+  else $('review').close();
+};
+$('review').oncancel = event => { if (submitting) event.preventDefault(); };
+$('submit-batch').onclick = () => {
+  if (mode !== 'changes') {
+    mode = 'changes';
+    drawReview();
+    return;
+  }
+  if (submitting || !drafts.size || hasConflict()) return;
+  run(async () => {
+    submitting = true;
+    const controls = $('review').querySelectorAll('button,select');
+    controls.forEach(btn => btn.disabled = true);
+    $('submit-batch').textContent = '正在提交…';
+    try {
+      const result = await api('members', payload(published.version, drafts));
+      $('review').close();
+      updateDirectory(new Map());
+      if (result.pull) {
+        const link = $('review-notice').querySelector('a');
+        link.href = result.pull.url;
+        link.textContent = '查看审核请求 #' + result.pull.number + ' ↗';
+        $('review-notice').hidden = false;
+        $('review-notice').scrollIntoView({ block: 'nearest' });
+        toast('已合并为一个审核请求，当前显示已发布名单');
+      } else {
+        await view(false);
+        toast('已更新本地预览');
+      }
+    } finally {
+      submitting = false;
+      controls.forEach(btn => btn.disabled = false);
+      if ($('review').open) drawReview(false);
+    }
+  });
+};
 
 function showGrants(grants) {
   const list = $('access-list');
@@ -380,23 +599,33 @@ function passwordDialog(action, account) {
 async function view(access) {
   if (access) showGrants(await api('access'));
   else {
-    directory = await api('members');
-    render();
+    const fresh = await api('members');
+    let entries = drafts;
+    if (!published) {
+      try { entries = JSON.parse(sessionStorage.getItem(storageKey()) || '[]'); } catch {}
+    }
+    published = fresh;
+    updateDirectory(restore(fresh.members, entries));
   }
   $('admins').toggleAttribute('aria-current', access);
   $('members').toggleAttribute('aria-current', !access);
   $('page-title').textContent = access ? '管理员权限' : '成员管理';
   $('add').hidden = access;
-  $('review-notice').hidden = access || session.preview;
+  $('draft-bar').hidden = access;
+  $('review-notice').hidden = access || !$('review-notice').querySelector('a').href;
   $('directory').hidden = access;
   $('permissions').hidden = !access;
 }
 $('members').onclick = () => run(() => view(false));
 $('admins').onclick = () => run(() => view(true));
-$('logout').onclick = () => run(async () => {
+async function logout() {
   await api('logout', {});
+  try { sessionStorage.removeItem(storageKey()); } catch {}
   location.reload();
-}, $('logout'));
+}
+$('logout').onclick = () => drafts.size
+  ? ask('退出并清空草稿？', '还有 ' + drafts.size + ' 人的修改尚未提交。退出后将清空当前草稿。', '清空并退出', logout, true)
+  : run(logout, $('logout'));
 
 async function start() {
   if (!config.admin) {
@@ -432,6 +661,7 @@ async function start() {
   }
   $('group').hidden = !isOwner();
   $('group').innerHTML = options(true);
+  $('team').innerHTML = options();
   fields.advisor.innerHTML = '<option value="">请选择导师</option>' + options();
   $('grant').elements.advisor.innerHTML = fields.advisor.innerHTML;
   $('access-note').textContent = session.passwordLogin ? '每个账号可管理一个课题组。账号以字母或数字开头，长度为 3 至 39 位。' :
