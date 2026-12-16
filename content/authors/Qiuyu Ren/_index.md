@@ -14,7 +14,7 @@ authors:
 superuser: false
 
 # Role/position: Graduate Student/ Research Intern/ Engineer/ Postdoc Researcher
-role: Ph.D. student
+role: Alumni
 
 # Organizations/Affiliations
 organizations:
@@ -43,13 +43,10 @@ social:
     icon_pack: fab
     link: https://github.com/bigdoubi
 
-# Organizational groups that you belong to (for People widget)
-#   Set this to `[]` or comment out if you are not using People widget.
-advisor: Yanjun Cao
-
 user_groups:
-  - Grad Students
-
+  - Alumni
+alumni_advisor: Yanjun Cao
+alumni_role: Ph.D. student
 ---
 
 Qiuyu Ren received the B.Eng. degree in Automa-
