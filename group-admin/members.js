@@ -93,8 +93,29 @@ function edit(doc, input, previous) {
     setLink(doc, 'globe', homepage);
   }
   if (bio !== (previous?.bio || '')) doc.set('bio', bio);
-  doc.set('advisor', input.advisor);
-  doc.set('role', input.role);
+}
+
+// Graduates retain their degree and advisor without appearing on the
+// public Group or Team lists. Older clients omit archived when editing.
+function setEnrollment(doc, previous, { advisor, role, archived = previous?.archived ?? false }) {
+  check(typeof archived === 'boolean', '请选择在读或已毕业。');
+  if (archived !== previous?.archived) {
+    const others = (doc.toJS().user_groups || []).filter(g => g !== 'Grad Students' && g !== 'Alumni');
+    doc.set('user_groups', [archived ? 'Alumni' : 'Grad Students', ...others]);
+  }
+  if (archived) {
+    doc.set('alumni_advisor', advisor);
+    doc.set('alumni_role', role);
+    doc.delete('advisor');
+    doc.set('role', 'Alumni');
+  } else {
+    doc.set('advisor', advisor);
+    doc.set('role', role);
+    if (previous?.archived) {
+      doc.delete('alumni_advisor');
+      doc.delete('alumni_role');
+    }
+  }
 }
 
 function decodePhoto(data) {
@@ -134,34 +155,23 @@ export function planChange(snapshot, access, input) {
   };
   const doc = existing?.doc || new Document();
   if (action === 'delete') {
-    check(previous.archived, '请先归档成员，再进行永久删除。');
+    check(previous.archived, '请先将学生设为已毕业，再进行永久删除。');
     files.set('_index.md', null);
     removePhoto();
   } else {
     if (adding || action === 'edit') {
       check(allowed(advisor), '无权将成员分配到这个组。', 403);
-      check(!previous?.archived, '请先恢复在读状态。');
       edit(doc, input, previous);
+      setEnrollment(doc, previous, input);
       if (adding) {
-        doc.set('user_groups', ['Grad Students']);
         doc.set('organizations', [{ name: 'Zhejiang University' }]);
       }
       if (input.photo !== undefined) {
         removePhoto();
         if (input.photo !== null) files.set('avatar.jpg', decodePhoto(input.photo));
       }
-    } else if (action === 'archive' && !previous.archived) {
-      doc.set('alumni_advisor', previous.advisor);
-      doc.set('alumni_role', previous.role);
-      doc.delete('advisor');
-      doc.set('role', 'Alumni');
-      doc.set('user_groups', ['Alumni']);
-    } else if (action === 'restore' && previous.archived) {
-      doc.set('advisor', previous.advisor);
-      doc.set('role', previous.role);
-      doc.set('user_groups', ['Grad Students']);
-      doc.delete('alumni_advisor');
-      doc.delete('alumni_role');
+    } else if ((action === 'archive' && !previous.archived) || (action === 'restore' && previous.archived)) {
+      setEnrollment(doc, previous, { ...previous, archived: action === 'archive' });
     } else {
       throw new Problem(400, '不支持此操作。');
     }

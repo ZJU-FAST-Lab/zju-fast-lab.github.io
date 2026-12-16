@@ -149,6 +149,14 @@
         <label>中文姓名<input name="chinese" placeholder="张三" maxlength="20" autocomplete="off"></label>
         <label>导师 <b>*</b><select name="advisor" required></select></label>
         <label>培养层次 <b>*</b><select name="role" required><option value="Master">硕士生</option><option value="Ph.D. student">博士生</option></select></label>
+        <fieldset class="full enrollment" aria-describedby="status-note">
+          <legend>学生状态</legend>
+          <div>
+            <label><input type="radio" name="archived" value="active" checked>在读</label>
+            <label><input type="radio" name="archived" value="graduated">已毕业</label>
+          </div>
+          <p id="status-note" aria-live="polite"></p>
+        </fieldset>
         <label>邮箱<input type="email" name="email" placeholder="name@zju.edu.cn" maxlength="254"></label>
         <label>个人主页<input type="url" name="homepage" placeholder="https://" maxlength="500"></label>
         <label class="full">简短介绍<textarea name="bio" rows="3" maxlength="1000" placeholder="简要介绍研究方向等信息"></textarea></label>
