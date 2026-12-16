@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jpeg from 'jpeg-js';
-import { planChange, listMembers } from './members.js';
+import { planBatch, planChange, listMembers } from './members.js';
+import { overlay, payload, restore, stage } from '../assets/group-admin/drafts.js';
 import { githubRepo } from './github.js';
 import worker from './worker.js';
 
@@ -102,10 +103,55 @@ test('protects other profiles and rejects invalid paths, unsafe links, bad image
   assert.throws(() => planChange(empty, group, { ...add, version: 'old' }), { status: 409 });
 });
 
-test('GitHub opens a review with a single version-checked commit for profile and photo', async t => {
+test('a draft combines repeated edits, preserves photo edits and cancels reversals', () => {
+  const members = listMembers(existing, group);
+  const [original] = members;
+  const id = original.id;
+  const photo = 'data:image/jpeg;base64,abcd';
+  const changed = { ...original, photo, role: 'Ph.D. student' };
+  let drafts = stage(members, new Map(), [[id, changed]]);
+  const graduate = { ...overlay(members, drafts)[0], archived: true };
+  const added = { ...original, name: 'New Student', id: '+temp' };
+  drafts = stage(members, drafts, [[id, graduate], [added.id, added]]);
+  const saved = JSON.parse(JSON.stringify([...drafts]));
+  const restored = restore(members, saved);
+  assert.equal(overlay(members, restored).length, 2);
+  const { changes } = payload('abc', restored);
+  assert.deepEqual(changes.map(c => c.action), ['edit', 'add']);
+  assert.equal(changes[0].photo, 'abcd');
+  assert.equal(changes[0].archived, true);
+  assert.equal(changes[0].role, 'Ph.D. student');
+  assert.ok(!('id' in changes[1]));
+  assert.equal(stage(members, restored, [[id, original], [added.id, null]]).size, 0);
+  const conflict = restore([{ ...original, revision: 'other' }], saved);
+  assert.equal(conflict.get(id).conflict, true);
+  assert.throws(() => stage(members, conflict, [[id, original]]));
+  const moved = stage(members, new Map(), [[id, { ...original, archived: true }]]);
+  assert.deepEqual(payload('abc', moved).changes, [{ id, action: 'archive' }]);
+  assert.equal(stage(members, moved, [[id, original]]).size, 0);
+});
+
+test('batch rejects stale, oversized, repeated, conflicting, invalid or unauthorized entries', () => {
+  const valid = { ...add, name: 'First Student' };
+  const plan = changes => planBatch(existing, group, { version: 'abc', changes });
+  for (const changes of [[], [null], Array(101).fill(valid)]) {
+    assert.throws(() => plan(changes), { status: 400 });
+  }
+  assert.throws(() => planBatch(existing, group, { version: 'old', changes: [valid] }), { status: 409 });
+  assert.throws(() => plan([action('archive'), action('archive')]), { status: 409 });
+  assert.throws(() => plan([valid, { ...valid, name: 'First-Student' }]), { status: 409 });
+  assert.throws(() => plan([valid, { ...valid, ...action('edit') }]), { status: 409 });
+  assert.throws(() => plan([valid, { ...profile, ...action('edit'), advisor: other }]), { status: 403 });
+  assert.throws(() => plan([valid, { ...add, name: 'Invalid Student', photo: 'broken' }]), { status: 400 });
+  const batch = plan([valid, action('archive')]);
+  assert.equal(batch.changes.length, 2);
+  assert.ok(listMembers(asSnapshot(batch.changes[1]), group)[0].archived);
+});
+
+test('GitHub opens one review with one version-checked commit for multiple profiles and photos', async t => {
   const source = existing.rows[0].source;
   let submitted, head;
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
+  const calls = t.mock.method(globalThis, 'fetch', async (url, options) => {
     const body = JSON.parse(options.body);
     if (url === 'https://api.github.com/repos/test/site/git/refs') {
       assert.equal(body.sha, 'abc');
@@ -117,6 +163,8 @@ test('GitHub opens a review with a single version-checked commit for profile and
       assert.equal(body.base, 'main');
       assert.equal(body.head, head);
       assert.equal(submitted.branch.branchName, head);
+      assert.match(body.body, /edit Demo Student/);
+      assert.match(body.body, /add New Student/);
       return Response.json({ number: 42 });
     }
     assert.equal(url, 'https://api.github.com/graphql');
@@ -134,12 +182,14 @@ test('GitHub opens a review with a single version-checked commit for profile and
   const repo = githubRepo({ REPOSITORY: 'test/site' }, 'test');
   const image = jpeg.encode({ width: 32, height: 32, data: Buffer.alloc(32 * 32 * 4, 170) }).data;
   const edit = { ...profile, ...action('edit'), photo: image.toString('base64') };
-  const change = planChange(await repo.read(), group, edit);
+  const change = planBatch(await repo.read(), group, { version: 'abc', changes: [edit, { ...add, name: 'New Student' }] });
   const pull = await repo.commit(change);
+  assert.equal(calls.mock.callCount(), 4); // snapshot, branch, commit, PR
   assert.deepEqual(pull, { number: 42, url: 'https://github.com/test/site/pull/42' });
   assert.equal(submitted.expectedHeadOid, 'abc');
   assert.deepEqual(submitted.fileChanges.deletions, [{ path: 'content/authors/Demo Student/avatar.png' }]);
-  assert.equal(submitted.fileChanges.additions.length, 2);
+  assert.equal(submitted.fileChanges.additions.length, 3);
+  assert.equal(submitted.fileChanges.additions[2].path, 'content/authors/New Student/_index.md');
   assert.equal(submitted.fileChanges.additions[0].contents, edit.photo);
 });
 

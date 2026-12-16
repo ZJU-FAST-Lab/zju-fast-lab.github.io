@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { join, extname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { api, failure, security } from './api.js';
 import { check, findAvatar, groups, listMembers } from './members.js';
 import { hashPassword, passwordAccounts } from './passwords.js';
@@ -89,26 +89,36 @@ const repository = {
       if (!entry.isDirectory() || !existsSync(profile)) return { id };
       const avatar = findAvatar(readdirSync(dir));
       const photo = avatar && '/api/photo/' + encodeURIComponent(id) + '?v=' + version;
-      return { id, avatar, photo, source: readFileSync(profile, 'utf8') };
+      const source = readFileSync(profile, 'utf8');
+      const hash = createHash('sha256').update(source);
+      if (avatar) hash.update(readFileSync(join(dir, avatar)));
+      return { id, avatar, photo, source, revision: hash.digest('hex') };
     });
     return { version, rows };
   },
-  commit(change) {
-    check(version === change.version, '名单已更新，请刷新后重试。', 409);
-    const dir = join(authors, change.id);
+  commit(batch) {
+    check(version === batch.version, '名单已更新，请刷新后重试。', 409);
     const backup = join(root, 'backup-' + crypto.randomUUID());
-    if (existsSync(dir)) cpSync(dir, backup, { recursive: true });
+    const dirs = batch.changes.map(({ id }) => [join(authors, id), join(backup, id)]);
+    for (const [dir, copy] of dirs) {
+      if (existsSync(dir)) cpSync(dir, copy, { recursive: true });
+    }
     try {
-      mkdirSync(dir, { recursive: true });
-      for (const [name, bytes] of change.files) {
-        if (bytes === null) rmSync(join(dir, name));
-        else writeFileSync(join(dir, name), bytes);
+      for (const { id, files } of batch.changes) {
+        const dir = join(authors, id);
+        mkdirSync(dir, { recursive: true });
+        for (const [name, bytes] of files) {
+          if (bytes === null) rmSync(join(dir, name));
+          else writeFileSync(join(dir, name), bytes);
+        }
+        if (!readdirSync(dir).length) rmSync(dir, { recursive: true });
       }
-      if (!readdirSync(dir).length) rmSync(dir, { recursive: true });
       build();
     } catch (err) {
-      rmSync(dir, { force: true, recursive: true });
-      if (existsSync(backup)) cpSync(backup, dir, { recursive: true });
+      for (const [dir, copy] of dirs) {
+        rmSync(dir, { force: true, recursive: true });
+        if (existsSync(copy)) cpSync(copy, dir, { recursive: true });
+      }
       rmSync(join(root, 'public-' + (version + 1)), { force: true, recursive: true });
       throw err;
     } finally {

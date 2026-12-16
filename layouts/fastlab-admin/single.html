@@ -5,7 +5,7 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ .Title }}</title>
-  {{ range slice (resources.Get "group-admin/admin.css") (resources.Get "group-admin/admin.js") ((resources.Get "media/logo.png").Resize "520x") (resources.Get "media/home/zju-library.jpg") }}
+  {{ range slice (resources.Get "group-admin/admin.css") (resources.Get "group-admin/admin.js") (resources.Get "group-admin/drafts.js") ((resources.Get "media/logo.png").Resize "520x") (resources.Get "media/home/zju-library.jpg") }}
     {{ $file := . | resources.Copy (printf "admin/group/%s" (path.Base .Name)) }}
     {{ $publish := $file.RelPermalink }}
   {{ end }}
@@ -17,6 +17,9 @@
       {{ end }}
     {{ end }}
   {{ end }}
+  {{ $preview := resources.Get "scss/fastlab-preview.scss" | toCSS (dict "targetPath" "admin/group/preview.css" "outputStyle" "compressed") }}
+  {{ $publish := $preview.RelPermalink }}
+  <link rel="stylesheet" href="./preview.css">
   <link rel="stylesheet" href="./admin.css">
   <script type="module" src="./admin.js"></script>
 </head>
@@ -80,7 +83,16 @@
         </div>
         <button class="primary" id="add"><i data-icon="plus"></i><span>添加成员</span></button>
       </div>
-      <p id="review-notice" role="status" hidden>名单修改经审核合并后发布。<a target="_blank" rel="noopener"></a></p>
+      <p id="review-notice" role="status" hidden>名单修改已提交，审核合并后发布。<a target="_blank" rel="noopener"></a></p>
+      <section id="draft-bar" aria-label="名单草稿">
+        <div class="draft-info">
+          <strong id="draft-count" aria-live="polite"></strong>
+          <p id="draft-note"></p>
+        </div>
+        <button id="discard" hidden>清空草稿</button>
+        <button class="outline" id="preview-list"><i data-icon="eye"></i>预览效果</button>
+        <button class="primary" id="review-list">核对并提交 <i data-icon="arrow"></i></button>
+      </section>
       <section class="panel" id="directory">
         <div class="tools">
           <div id="tabs" role="group" aria-label="成员分类"></div>
@@ -89,9 +101,17 @@
             <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="搜索姓名或邮箱" aria-label="搜索姓名或邮箱"></label>
           </div>
         </div>
+        <div id="bulk" hidden>
+          <strong id="selected-count" aria-live="polite"></strong>
+          <button id="select-filtered"></button>
+          <button id="bulk-status"></button>
+          <button id="bulk-phd">改为博士生</button>
+          <button id="bulk-master">改为硕士生</button>
+          <button id="unselect">取消选择</button>
+        </div>
         <table aria-label="学生名单">
           <thead><tr>
-            <th><button id="sort">成员姓名 <i data-icon="down"></i></button></th>
+            <th><input type="checkbox" id="select-page" aria-label="全选本页" title="全选本页"><button id="sort">成员姓名 <i data-icon="down"></i></button></th>
             <th>培养层次</th><th>导师</th><th>邮箱</th><th>操作</th>
           </tr></thead>
           <tbody id="rows"></tbody>
@@ -162,8 +182,31 @@
         <label class="full">简短介绍<textarea name="bio" rows="3" maxlength="1000" placeholder="简要介绍研究方向等信息"></textarea></label>
       </div>
       <p class="warning" role="alert"></p>
-      <footer><button type="button" data-close>取消</button><button class="primary" id="save">保存</button></footer>
+      <footer><button type="button" data-close>取消</button><button class="primary" id="save">保存到草稿</button></footer>
     </form>
+  </dialog>
+  <dialog id="review" aria-labelledby="review-title">
+    <div class="dialog-title"><h2 id="review-title">名单预览</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+    <div class="review-tools">
+      <div class="switch" id="mode" role="group" aria-label="预览内容">
+        <button data-mode="changes">修改明细</button>
+        <button data-mode="group">Group</button>
+        <button data-mode="team">导师 Team</button>
+      </div>
+      <select id="team" aria-label="预览导师"></select>
+      <div class="switch" id="compare" role="group" aria-label="名单版本">
+        <button data-before="true">修改前</button>
+        <button data-before="false">修改后</button>
+      </div>
+    </div>
+    <p id="review-hint"></p>
+    <div id="review-content" tabindex="0"></div>
+    <p class="warning" role="alert"></p>
+    <footer>
+      <span id="submit-note"></span>
+      <button data-close>继续编辑</button>
+      <button id="submit-batch" class="primary"></button>
+    </footer>
   </dialog>
   <dialog id="confirm" aria-labelledby="question">
     <form>

@@ -18,7 +18,7 @@ export function check(condition, message, status = 400) {
   if (!condition) throw new Problem(status, message);
 }
 
-function readProfile({ id, source, photo }) {
+function readProfile({ id, source, photo, revision }) {
   if (!source || !namePattern.test(id) || Object.hasOwn(groups, id) || id === 'admin') return;
   const parts = source.match(/^---\r?\n([\s\S]*?)^---[ \t]*(\r?\n[\s\S]*|$)/m);
   if (!parts) return;
@@ -33,7 +33,7 @@ function readProfile({ id, source, photo }) {
   if (!archived && !data.user_groups.includes('Grad Students')) return;
   const link = icon => data.social?.find(entry => entry.icon === icon)?.link || '';
   const member = {
-    id, advisor, role, archived, name: data.title.replace(/\s*\p{Script=Han}+$/u, '').trim(),
+    id, advisor, role, archived, revision, name: data.title.replace(/\s*\p{Script=Han}+$/u, '').trim(),
     chinese: data.title.match(/\p{Script=Han}+$/u)?.[0] || '',
     bio: data.bio || '', email: data.email || link('envelope').replace(/^mailto:/i, ''),
     homepage: data.homepage || link('globe'), photo,
@@ -131,11 +131,15 @@ function decodePhoto(data) {
 
 // Both backends receive the exact same constrained write set. Paths never come
 // from the client. Existing directories (including faculty) are reserved.
-export function planChange(snapshot, access, input) {
+export function planChange(snapshot, access, input, profiles = new Map()) {
+  function profile(row) {
+    if (!profiles.has(row)) profiles.set(row, readProfile(row));
+    return profiles.get(row);
+  }
   const { action, advisor } = input;
   const adding = action === 'add';
   const row = !adding && snapshot.rows.find(entry => entry.id === input.id);
-  const existing = !adding && row && readProfile(row);
+  const existing = !adding && row && profile(row);
   check(adding || existing, '找不到该学生。', 404);
   const previous = existing?.member;
   const allowed = group => typeof group === 'string' && Object.hasOwn(groups, group) && (access === '*' || access === group);
@@ -146,7 +150,7 @@ export function planChange(snapshot, access, input) {
     const name = text(input.name, 70);
     check(namePattern.test(name), '请填写正确的英文姓名。');
     const conflict = snapshot.rows.some(entry => entry.id !== previous?.id &&
-      (slug(entry.id) === slug(name) || slug(readProfile(entry)?.member.name || '') === slug(name)));
+      (slug(entry.id) === slug(name) || slug(profile(entry)?.member.name || '') === slug(name)));
     check(!conflict && !Object.hasOwn(groups, name), '该英文名对应的个人页已存在，请检查是否重名。', 409);
   }
   const files = new Map();
@@ -179,6 +183,35 @@ export function planChange(snapshot, access, input) {
     files.set('_index.md', Buffer.from(source));
   }
   return { id, action, files, version: snapshot.version };
+}
+
+// Resolve every permission and path against the original revision. Each
+// document may be changed only once, including transfers and deletions.
+export function planBatch(snapshot, access, { version, changes }) {
+  check(Array.isArray(changes) && changes.length > 0 && changes.length <= 100,
+    '每次请提交 1 至 100 人的修改。旧版页面请刷新后重试。');
+  check(snapshot.version === version, '名单版本已变化，请刷新页面核对草稿后再提交。', 409);
+  const profiles = new Map();
+  const ids = new Set();
+  const names = new Set();
+  const planned = changes.map((input, index) => {
+    try {
+      check(input && typeof input === 'object' && !Array.isArray(input), '成员操作格式有误。');
+      const change = planChange(snapshot, access, { ...input, version }, profiles);
+      check(!ids.has(change.id), '同一成员只能提交一次。', 409);
+      ids.add(change.id);
+      if (change.action === 'add' || change.action === 'edit') {
+        const key = slug(input.name);
+        check(!names.has(key), '草稿中有重复的英文姓名。', 409);
+        names.add(key);
+      }
+      return change;
+    } catch (error) {
+      if (error instanceof Problem) error.message = '第 ' + (index + 1) + ' 项：' + error.message;
+      throw error;
+    }
+  });
+  return { version, changes: planned };
 }
 
 export function findAvatar(names) {

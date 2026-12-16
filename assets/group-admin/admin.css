@@ -257,3 +257,88 @@ dialog footer button, dialog footer button:not(.primary) { padding: 9px 18px; }
   .bar:has(#change-password:not([hidden])) #preview { font-size: 0; gap: 0; }
   .bar:has(#change-password:not([hidden])) #logout { padding-left: 9px; }
 }
+
+/* Roster drafts and multi-selection */
+#draft-bar, #bulk, .review-tools, .switch, .change-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#draft-bar { background: white; border: 1px solid #dfe5ef; border-radius: 12px; padding: 16px 24px; margin-bottom: 16px; }
+#draft-bar.pending { background: #f8fbff; border-color: #bbd2fc; }
+.draft-info { margin-right: auto; }
+.draft-info strong { font-size: 16px; }
+.pending .draft-info strong, .change-head button, #bulk button { color: var(--blue); }
+#draft-note, #review-hint, #submit-note { color: var(--muted); font-size: 13px; }
+#draft-note { margin-top: 3px; }
+#discard { color: var(--muted); margin-right: 6px; }
+#discard:hover { color: #bd3441; }
+.outline { border: 1px solid #ccdaef; border-radius: 8px; color: var(--blue); background: white; padding: 10px 16px; }
+.outline:hover { background: #f2f6ff; }
+#bulk { padding: 14px 24px; gap: 10px 22px; font-size: 13px; color: #163e8a; background: #eaf2ff; }
+#bulk button:hover, .change-head button:hover { text-decoration: underline; }
+#unselect { margin-left: auto; }
+#directory input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--blue); cursor: pointer; vertical-align: middle; }
+#directory #select-page { margin-right: 13px; }
+#sort { vertical-align: middle; }
+#rows tr:has(:checked) { background: #f3f7ff; }
+.draft-mark { color: #1a54ad; font-size: 11px; background: #e7efff; padding: 2px 5px; border-radius: 4px; white-space: nowrap; }
+#explain { max-height: 45svh; overflow: auto; }
+
+/* Review stays open until a successful batch submission. */
+#review { width: min(1180px, 95vw); height: min(890px, 92svh); max-width: 96vw; }
+#review[open] { display: flex; flex-direction: column; }
+#review > :not(#review-content) { flex-shrink: 0; }
+.review-tools { padding: 18px 26px 0; }
+.switch { background: #eef2f8; padding: 4px; border-radius: 9px; gap: 2px; }
+.switch button { color: var(--muted); padding: 7px 14px; border-radius: 6px; }
+.switch button[aria-pressed=true] { background: white; color: var(--blue); box-shadow: 0 1px 4px #1d386c22; font-weight: 600; }
+#team { width: auto; padding-block: 8px; }
+#compare { margin-left: auto; }
+#review-hint { padding: 12px 27px 16px; border-bottom: 1px solid var(--line); }
+#review-content { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 25px 27px 40px; }
+#review-content:focus-visible { outline-offset: -3px; }
+#review-content .fastlab-students-section:first-child { margin-top: 0; }
+#review-content .fastlab-profile-panel { max-width: 900px; margin: 0 auto; font-family: Georgia, "Times New Roman", serif; }
+#review-content .fastlab-name-native { white-space: nowrap; }
+#submit-note { margin-right: auto; }
+#review > .warning:not(:empty) { margin-top: 12px; }
+.change { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.change + .change { margin-top: 18px; }
+.change-head { padding: 13px 18px; background: var(--pale); }
+.change-head strong { overflow-wrap: anywhere; }
+.change-alert { color: #bd3441; font-size: 13px; }
+.change-head button { margin-left: auto; font-size: 13px; }
+.difference { display: grid; grid-template-columns: 100px 1fr 20px 1fr; gap: 16px; padding: 11px 18px; align-items: center; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.difference > :not(:last-child) { color: var(--muted); }
+.difference > :last-child { font-weight: 550; }
+@media (max-width: 940px) {
+  #draft-bar { padding: 16px; gap: 10px; }
+  .draft-info { width: 100%; }
+  #discard { margin-right: auto; }
+  #draft-bar button { padding: 8px 10px; font-size: 13px; }
+  #draft-bar #discard { padding-inline: 0; }
+  .person { flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+}
+@media (max-width: 800px) {
+  #rows td:nth-child(3) { padding-left: 72px; }
+  #bulk { padding: 12px 14px; gap: 10px 14px; }
+  #review { height: 96svh; }
+  #review h2#review-title { font-size: 18px; }
+  #review-content { padding: 16px 13px 26px; }
+  .review-tools { padding: 12px 13px 0; gap: 9px; }
+  .switch button { padding: 6px 10px; font-size: 13px; }
+  #team { font-size: 13px; padding-block: 6px; }
+  #review-hint { padding: 10px 14px; font-size: 12px; }
+  #review footer { flex-wrap: wrap; gap: 8px; }
+  #review footer button { padding: 8px 12px; }
+  #submit-note:not(:empty) { width: 100%; font-size: 12px; }
+  .change-head { padding: 10px; gap: 7px; }
+  .change-head strong { width: 100%; }
+  .difference { grid-template-columns: 1fr 18px 1fr; padding: 9px 11px; gap: 6px; font-size: 13px; }
+  .difference > span { grid-column: 1/-1; font-size: 12px; }
+  #review-content .fastlab-students-grid { gap: 12px; }
+}
+@media (max-width: 530px) {
+  #mode { width: 100%; }
+  #mode button { flex: 1 auto; }
+  #review .switch button { padding-inline: 8px; }
+  #draft-bar { gap: 7px; padding: 13px; }
+  #draft-bar .primary svg { display: none; }
+}
